@@ -1,0 +1,190 @@
+
+# Campus Facility Booking System
+
+## 1. Project Overview
+
+The Campus Facility Booking System is a web application for managing university rooms, laboratories, halls, and equipment.
+
+Students and staff can submit booking requests. Administrators can approve or reject requests, update facility status, and view audit history.
+
+## 2. Technologies Used
+
+- Python
+- Flask
+- SQLite
+- HTML
+- CSS
+- JavaScript
+- Visual Studio Code
+
+## 3. Main Features
+
+- Login for authorized users
+- Separate administrator and student permissions
+- Facility listing and status management
+- Booking date and time validation
+- Operating hours: 08:00 to 20:00
+- Capacity validation
+- Detection of overlapping pending and approved bookings
+- Special-permission approval workflow
+- Booking cancellation with a required reason
+- Administrator approval and rejection
+- Audit log of important actions
+- Responsive dashboard
+
+## 4. Project Structure
+
+```text
+CampusFacilityBooking/
+├── app.py
+├── database.py
+├── schema.sql
+├── requirements.txt
+├── README.md
+├── templates/
+│   └── index.html
+└── static/
+    ├── style.css
+    └── script.js
+```
+
+The SQLite database file `campus_booking.db` is created automatically.
+
+## 5. Requirements
+
+Install Python 3.10 or later and Visual Studio Code.
+
+## 6. How to Run
+
+### Step 1: Open the project
+
+Open the `CampusFacilityBooking` folder in VS Code.
+
+### Step 2: Create a virtual environment
+
+On Windows, open the VS Code terminal and run:
+
+```bash
+python -m venv venv
+```
+
+Activate it:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+```
+
+If you use Command Prompt instead, run:
+
+```bat
+venv\Scripts\activate.bat
+```
+
+### Step 3: Install dependencies
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+### Step 4: Register database cleanup
+
+In `app.py`, update the database import to:
+
+```python
+from database import (
+    init_db, get_db, log_action, get_user_by_id,
+    register_close_handler
+)
+```
+
+Immediately after creating the Flask app, add:
+
+```python
+register_close_handler(app)
+```
+
+For example:
+
+```python
+app = Flask(__name__)
+app.config["SECRET_KEY"] = "change-this-secret-key-before-deployment"
+register_close_handler(app)
+```
+
+### Step 5: Start the application
+
+```bash
+python app.py
+```
+
+### Step 6: Open the website
+
+Visit this address in your browser:
+
+http://127.0.0.1:5000
+
+## 7. Demo Login Accounts
+
+Administrator:
+
+- Username: `admin`
+- Password: `Admin@123`
+
+Student:
+
+- Username: `student`
+- Password: `Student@123`
+
+These are demo credentials for local development. Change them before using the system beyond a classroom demonstration.
+
+## 8. Booking Workflow
+
+1. Log in using a demo account.
+2. Select an available facility.
+3. Choose the date, start time, and end time.
+4. Enter the purpose, responsible person, and participant count.
+5. Submit the request.
+6. Standard requests are automatically approved by this demo application.
+7. Special-permission requests remain pending.
+8. The administrator can approve or reject pending requests.
+9. Users can cancel their own pending or approved bookings by providing a reason.
+
+## 9. Database Tables
+
+### Users
+Stores usernames, password hashes, roles, and account status.
+
+### Facilities
+Stores facility names, types, capacities, statuses, and approval requirements.
+
+### Bookings
+Stores booking information, times, participants, status, and cancellation reasons.
+
+### Audit Log
+Records important actions, including booking creation, approval, rejection, cancellation, and facility status changes.
+
+## 10. Validation Rules
+
+- Only active users can create bookings.
+- The booking date cannot be in the past.
+- The start time must be earlier than the end time.
+- Bookings must be within operating hours.
+- Participant count cannot exceed facility capacity.
+- Maintenance, allocated, and retired facilities cannot be booked.
+- Pending and approved bookings block overlapping time slots.
+- Special-permission facilities require approval.
+
+## 11. Future Improvements
+
+- User registration controlled by an administrator
+- Email notifications
+- Booking revision history with before-and-after values
+- Configurable cancellation penalties
+- CSRF protection and stronger production security
+- Automated tests
+- Reports and booking analytics
+- Password change and account management
+
+## 12. Academic Project Disclaimer
+
+This is a learning-oriented prototype. Before production deployment, add CSRF protection, stronger secret management, secure session settings, proper account administration, automated tests, and a more complete audit and cancellation-policy implementation.
