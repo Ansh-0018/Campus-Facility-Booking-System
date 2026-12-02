@@ -1,0 +1,282 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Campus Facility Booking System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="{{ url_for('static', filename='script.js') }}" defer></script>
+</head>
+<body>
+<header class="topbar">
+    <div>
+        <h1>Campus Facility Booking</h1>
+        <p>University Resource Management System</p>
+    </div>
+    {% if session.get('user_id') %}
+    <div class="user-menu">
+        <span>{{ session.get('username') }} · {{ session.get('role') }}</span>
+        <a class="button secondary" href="{{ url_for('logout') }}">Logout</a>
+    </div>
+    {% endif %}
+</header>
+
+<main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <section aria-live="polite">
+            {% for category, message in messages %}
+            <div class="alert {{ category }}">{{ message }}</div>
+            {% endfor %}
+        </section>
+        {% endif %}
+    {% endwith %}
+
+    {% if login_page %}
+    <section class="panel login-panel">
+        <h2>Login to your account</h2>
+        <p>Use your authorized campus account to continue.</p>
+        <form method="post" action="{{ url_for('login') }}">
+            <label for="username">Username</label>
+            <input id="username" name="username" required autocomplete="username">
+
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password"
+                   required autocomplete="current-password">
+
+            <button type="submit">Login</button>
+        </form>
+        <p class="muted">Demo accounts are listed in README.md.</p>
+    </section>
+
+    {% elif audit_page %}
+    <section class="panel">
+        <div class="section-heading">
+            <div>
+                <h2>Audit History</h2>
+                <p>Recent system actions.</p>
+            </div>
+            <a class="button secondary" href="{{ url_for('index') }}">Dashboard</a>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date</th><th>User</th><th>Action</th>
+                        <th>Record</th><th>Details</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for item in audit_rows %}
+                    <tr>
+                        <td>{{ item.created_at }}</td>
+                        <td>{{ item.username or 'System' }}</td>
+                        <td>{{ item.action }}</td>
+                        <td>{{ item.entity_type }} #{{ item.entity_id or '-' }}</td>
+                        <td>{{ item.details or '-' }}</td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="5">No audit records found.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    {% else %}
+    <section class="welcome">
+        <h2>Welcome, {{ user.name }}</h2>
+        <p>Book campus rooms, laboratories and equipment. Check availability before submitting a request.</p>
+        <div class="quick-stats">
+            <div class="stat"><strong>{{ facilities|length }}</strong><span>Facilities</span></div>
+            <div class="stat"><strong>{{ bookings|length }}</strong><span>Your bookings{% if is_admin %} / all bookings{% endif %}</span></div>
+            {% if is_admin %}
+            <div class="stat"><strong>Admin</strong><span>Approval access</span></div>
+            {% endif %}
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>Available Facilities</h2>
+        <div class="facility-grid">
+            {% for facility in facilities %}
+            <article class="facility-card">
+                <div class="facility-heading">
+                    <h3>{{ facility.name }}</h3>
+                    <span class="status {{ facility.status|lower }}">{{ facility.status }}</span>
+                </div>
+                <p>{{ facility.facility_type }} · Capacity: {{ facility.capacity }}</p>
+                <p>
+                    {% if facility.requires_approval %}
+                        <span class="muted">Special approval required</span>
+                    {% else %}
+                        <span class="muted">Standard booking</span>
+                    {% endif %}
+                </p>
+                {% if is_admin %}
+                <form method="post"
+                      action="{{ url_for('update_facility_status', facility_id=facility.id) }}"
+                      class="inline-form">
+                    <label for="facility-status-{{ facility.id }}">Change status</label>
+                    <select id="facility-status-{{ facility.id }}" name="status">
+                        {% for s in ['Available', 'Maintenance', 'Allocated', 'Retired'] %}
+                        <option value="{{ s }}" {% if facility.status == s %}selected{% endif %}>
+                            {{ s }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="small-button">Update</button>
+                </form>
+                {% endif %}
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>Request a Booking</h2>
+        <p class="muted">Operating hours: {{ operating_start }}–{{ operating_end }}.</p>
+        <form method="post" action="{{ url_for('create_booking') }}" id="booking-form">
+            <div class="form-grid">
+                <div>
+                    <label for="facility_id">Facility</label>
+                    <select name="facility_id" id="facility_id" required>
+                        <option value="">Select facility</option>
+                        {% for facility in facilities %}
+                        {% if facility.is_active and facility.status == 'Available' %}
+                        <option value="{{ facility.id }}"
+                                data-capacity="{{ facility.capacity }}"
+                                data-approval="{{ facility.requires_approval }}">
+                            {{ facility.name }} (capacity {{ facility.capacity }})
+                            {% if facility.requires_approval %} — Approval required{% endif %}
+                        </option>
+                        {% endif %}
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label for="booking_date">Date</label>
+                    <input type="date" id="booking_date" name="booking_date"
+                           min="{{ today }}" required>
+                </div>
+
+                <div>
+                    <label for="start_time">Start time</label>
+                    <input type="time" id="start_time" name="start_time"
+                           min="{{ operating_start }}" max="{{ operating_end }}" required>
+                </div>
+
+                <div>
+                    <label for="end_time">End time</label>
+                    <input type="time" id="end_time" name="end_time"
+                           min="{{ operating_start }}" max="{{ operating_end }}" required>
+                </div>
+
+                <div>
+                    <label for="participants">Number of participants</label>
+                    <input type="number" id="participants" name="participants"
+                           min="1" value="1" required>
+                    <small id="capacity-hint" class="muted"></small>
+                </div>
+
+                <div>
+                    <label for="responsible_person">Responsible person</label>
+                    <input id="responsible_person" name="responsible_person"
+                           maxlength="100" required>
+                </div>
+            </div>
+
+            <label for="purpose">Purpose of booking</label>
+            <textarea id="purpose" name="purpose" rows="3" maxlength="500"
+                      placeholder="Explain why you need this facility..." required></textarea>
+
+            <label class="checkbox-row">
+                <input type="checkbox" id="special_permission" name="special_permission"
+                       value="yes">
+                I am requesting special permission.
+            </label>
+            <p id="approval-hint" class="muted"></p>
+
+            <button type="submit">Submit Booking Request</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <div class="section-heading">
+            <div>
+                <h2>Booking Records</h2>
+                <p class="muted">
+                    {% if is_admin %}All users' bookings{% else %}Your booking requests{% endif %}
+                </p>
+            </div>
+            {% if is_admin %}
+            <a class="button secondary" href="{{ url_for('audit_history') }}">View Audit History</a>
+            {% endif %}
+        </div>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Facility</th>
+                        {% if is_admin %}<th>User</th>{% endif %}
+                        <th>Date</th><th>Time</th><th>Purpose</th>
+                        <th>Status</th><th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for booking in bookings %}
+                    <tr>
+                        <td>{{ booking.facility_name }}</td>
+                        {% if is_admin %}<td>{{ booking.user_name }}</td>{% endif %}
+                        <td>{{ booking.booking_date }}</td>
+                        <td>{{ booking.start_time }}–{{ booking.end_time }}</td>
+                        <td>
+                            {{ booking.purpose }}
+                            <small class="muted">Responsible: {{ booking.responsible_person }}</small>
+                            {% if booking.cancellation_reason %}
+                            <small class="muted">Reason: {{ booking.cancellation_reason }}</small>
+                            {% endif %}
+                        </td>
+                        <td><span class="status {{ booking.status|lower }}">{{ booking.status }}</span></td>
+                        <td class="actions">
+                            {% if is_admin and booking.status == 'Pending' %}
+                            <form method="post"
+                                  action="{{ url_for('approve_booking', booking_id=booking.id) }}">
+                                <button type="submit" class="small-button">Approve</button>
+                            </form>
+                            <form method="post"
+                                  action="{{ url_for('reject_booking', booking_id=booking.id) }}"
+                                  class="reason-form">
+                                <input name="reason" placeholder="Rejection reason" required>
+                                <button type="submit" class="small-button danger">Reject</button>
+                            </form>
+                            {% endif %}
+
+                            {% if booking.status in ['Pending', 'Approved'] %}
+                            <form method="post"
+                                  action="{{ url_for('cancel_booking', booking_id=booking.id) }}"
+                                  class="reason-form">
+                                <input name="reason" placeholder="Cancellation reason" required>
+                                <button type="submit" class="small-button danger">Cancel</button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="{{ 7 if is_admin else 6 }}">No bookings yet.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {% endif %}
+</main>
+
+<footer>
+    <p>Campus Facility Booking System · Academic PBL Project</p>
+</footer>
+</body>
+</html>
